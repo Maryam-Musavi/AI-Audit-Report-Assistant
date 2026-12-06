@@ -9,7 +9,15 @@ def normalize_number(token):
     return token
 
 def _words(text):
-    return set(re.findall(r"\d+(?:[,.]\d+)*|[^\W\d_]+", norm(text)))
+    tokens = (re.findall(r"\d+(?:[,.]\d+)*|[^\W\d_]+", norm(text)))
+
+    normalized_tokens = set()
+
+    for token in tokens:
+        normalized_token = normalize_number(token)
+        normalized_tokens.add(normalized_token)
+
+    return normalized_tokens
 
 def retrieve_chunk(question, chunks, top_k=3):
     if top_k <= 0:
@@ -30,3 +38,21 @@ def retrieve_chunk(question, chunks, top_k=3):
 
     results.sort(key=lambda item: item["score"], reverse=True)
     return results[:top_k]
+
+def test_decimal_is_not_treated_as_grouped_number():
+    chunks = [
+        {
+            "source": "report.pdf",
+            "page_number": 1,
+            "text": "مقدار 1234",
+
+        },
+    ]
+
+    results = retrieve_chunk("1.234", chunks)
+
+    assert results == []
+
+
+
+

@@ -64,3 +64,29 @@ def search(request: SearchRequest):
         raise HTTPException(status_code=400, detail="Upload a PDF first.")
     evidence = retrieve_evidence(request.question, document_chunks, top_k=request.top_k)
     return {"evidence": evidence}
+
+@app.post("/chat")
+def chat(request: SearchRequest):
+    if not request.question.strip():
+        raise HTTPException(status_code=422, detail="Question must not be blank")
+
+    if not document_chunks:
+        raise HTTPException(status_code=400, detail="Upload a PDF first.")
+    
+    evidence = retrieve_evidence(
+        request.question,
+        document_chunks,
+        top_k=request.top_k,
+    )
+
+    if not evidence:
+        return {
+            "answer": "شواهد کافی برای پاسخ وجود ندارد.",
+            "evidence": [],
+        }
+
+
+    return {
+        "answer": "شواهد بازیابی شدند، اما پاسخ‌سازی هنوز پیاده نشده است.",
+        "evidence": evidence,
+    }
