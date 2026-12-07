@@ -10,6 +10,9 @@ from pydantic import BaseModel, Field
 from backend.paths import GENERATED
 from backend.services.document_service import process_document, retrieve_evidence
 
+from backend.services.answer_service import OllamaError, generate_answer
+
+
 app = FastAPI(title="AI Audit Report Assistant")
 MAX_PDF_BYTES = 10 * 1024 * 1024
 document_chunks = []
@@ -86,7 +89,11 @@ def chat(request: SearchRequest):
         }
 
 
-    return {
-        "answer": "شواهد بازیابی شدند، اما پاسخ‌سازی هنوز پیاده نشده است.",
-        "evidence": evidence,
-    }
+    try:
+        answer = generate_answer(request.question, evidence)
+    except OllamaError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Ollama پاسخ قابل استفاده ای نداد.",
+        ) from exc
+    return {"answer": answer, "evidence": evidence}

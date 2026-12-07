@@ -1,5 +1,8 @@
 import os
 import httpx
+from backend.services.answer_service import OllamaError, generate_answer
+
+
 
 
 SYSTEM_PROMPT = """
@@ -28,35 +31,36 @@ def build_messages(question, evidence):
     ]
     
 class OllamaError(RuntimeError):
-    """Ollama did not return a usable answer"""
+"""Ollama did not return a usable answer"""
 
 def generate_answer(question, evidence):
-    model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 
-    try:
-        response = httpx.post(
-            "http://127.0.0.1:11434/api/chat",
-            json={
-                "model": model,
-                "messages": build_messages(question, evidence),
-                "stream": False,
-                "options": {"temperature": 0},
-            },
-            timeout=120.0,
-        )
-        response.raise_for_status()
-        content = response.json()["messages"]["content"]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-        raise OllmamError("Could not get as answer from Ollama.") from exc
-    
-    if not isinstance(content, str) or not content.strip():
-        raise OllmamError("Ollama returned an empty or invalid answer.")
-    
-    return
+try:
+    response = httpx.post(
+        "http://127.0.0.1:11434/api/chat",
+        json={
+            "model": model,
+            "messages": build_messages(question, evidence),
+            "stream": False,
+            "options": {"temperature": 0},
+        },
+        timeout=120.0,
+    )
+    response.raise_for_status()
+    content = response.json()["messages"]["content"]
+except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+    raise OllamaError("Could not get as answer from Ollama.") from exc
 
+if not isinstance(content, str) or not content.strip():
+    raise OllamaError("Ollama returned an empty or invalid answer.")
 
+return content.strip()
 
 
 
-    
+
+
+
+
 
