@@ -330,8 +330,13 @@ def block_to_text(block):
     return "\n".join(lines)
 
 
-def main():
-    df = pd.read_excel(EXCEL_PATH, header=None, dtype=str, keep_default_na=False)
+def blocks_from_excel(path, check_suspicious=None):
+    """Read a Codal Excel export and return (blocks, counts, merged_rows).
+
+    check_suspicious: verify the hand-checked SUSPICIOUS_CELLS (only meaningful
+    for the bundled sample; defaults to True when path is the sample file).
+    """
+    df = pd.read_excel(path, header=None, dtype=str, keep_default_na=False)
     rows = [[str(v).strip() for v in r] for r in df.values.tolist()]
 
     blocks, counts, merged = build_blocks(rows)
@@ -345,9 +350,22 @@ def main():
         f"ردیف‌های داده ({data_in_blocks}) + ردیف‌های هدر ادغام‌شده ({merged}) "
         f"با شمارش ({counts['data']}) برابر نیست"
     )
-    flagged = set(SUSPICIOUS_CELLS)
-    found = {(r["row"], i) for b in blocks for r in b["rows"] for i in r["suspicious"]}
-    assert flagged == found, f"سلول مشکوک پیدا نشد: {flagged - found}"
+    if check_suspicious is None:
+        check_suspicious = Path(path).resolve() == Path(EXCEL_PATH).resolve()
+    if check_suspicious:
+        flagged = set(SUSPICIOUS_CELLS)
+        found = {(r["row"], i) for b in blocks for r in b["rows"] for i in r["suspicious"]}
+        assert flagged == found, f"سلول مشکوک پیدا نشد: {flagged - found}"
+    else:
+        # The hand-checked flags belong to the sample workbook only.
+        for b in blocks:
+            for r in b["rows"]:
+                r["suspicious"] = []
+    return blocks, counts, merged
+
+
+def main():
+    blocks, counts, merged = blocks_from_excel(EXCEL_PATH)
 
     OUTPUT_JSON.write_text(json.dumps(blocks, ensure_ascii=False, indent=2), encoding="utf-8")
     OUTPUT_TEXT.write_text(

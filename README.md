@@ -37,31 +37,65 @@ The system should clearly say when the report does not contain enough informatio
 
 These questions are examples only. Whether an answer is possible depends on the contents and quality of the selected report.
 
-## Current PDF search prototype
+## وضعیت فعلی: نسخهٔ کامل MVP
 
-After installing the requirements, search a text-based PDF from the repository root:
+سامانه سرتاسری کار می‌کند: بارگذاری گزارش → استخراج → بازیابی ترکیبی → شاخص‌های مالی محاسبه‌شده با کد → پاسخ مدل محلی با ذکر منبع → بررسی خودکار اعداد پاسخ → نمایش در رابط وب.
+
+### پیش‌نیاز: Ollama و مدل‌ها
+
+مدل‌ها بر اساس مشخصات لپ‌تاپ (RTX 3060 با ۶ گیگابایت VRAM، ۱۶ گیگابایت RAM) انتخاب شده‌اند:
+
+| نقش | مدل پیش‌فرض | دلیل |
+|---|---|---|
+| تولید پاسخ | `qwen2.5:7b` | دقیق‌ترین پاسخ فارسی در ارزیابی؛ ~۳۰ توکن بر ثانیه |
+| جایگزین سریع | `qwen3.5:4b` | کاملاً روی GPU، ~۷۰ توکن بر ثانیه؛ با `OLLAMA_MODEL=qwen3.5:4b` |
+| embedding | `qwen3-embedding:0.6b` | چندزبانه و سبک؛ بردارها روی دیسک کش می‌شوند |
 
 ```powershell
-python -m scripts.search_pdf data/samples/seo-codal-report.pdf "134,341,922"
+ollama pull qwen2.5:7b
+ollama pull qwen3-embedding:0.6b
 ```
 
-This prints matching passages with the PDF filename and page number. It uses simple word overlap, not semantic search or an LLM, and does not generate answers. An empty result does not prove the information is absent. Scanned PDFs without extractable text require OCR, which is not implemented.
+تنظیمات اختیاری در `.env` (نمونه: `.env.example`). اگر Ollama در دسترس نباشد، جست‌وجو با روش واژه‌ای ادامه می‌یابد و `/chat` خطای 502 می‌دهد.
 
-## اجرای API و آزمایش آن
-
-پس از نصب وابستگی‌ها، از ریشهٔ پروژه سرور را اجرا کنید:
+### اجرا
 
 ```powershell
+$env:PYTHONUTF8="1"
 python -m uvicorn backend.main:app --reload
 ```
 
-در مرورگر به `http://127.0.0.1:8000/docs` بروید. این صفحه امکان آزمایش درخواست‌ها را فراهم می‌کند:
+سپس `http://127.0.0.1:8000` را باز کنید، «بارگذاری گزارش نمونه» را بزنید یا PDF گزارش حسابرسی و (توصیه‌شده) فایل Excel صورت‌های مالی کدال را بارگذاری کنید و سؤال بپرسید. مستندات API در `http://127.0.0.1:8000/docs` است.
 
-1. با `GET /health` وضعیت سرور و بارگذاری سند را ببینید.
-2. در `POST /documents` گزینهٔ **Try it out** را بزنید، یک PDF متنی حداکثر ۱۰ مگابایتی انتخاب کنید و **Execute** را بزنید.
-3. در `POST /search` با **Try it out** سؤالی مانند `134,341,922` در فیلد `question` بنویسید و **Execute** را بزنید. فیلد `top_k` حداکثر تعداد قطعات بازگشتی را تعیین می‌کند.
+### معماری داده‌ها: چرا هم PDF و هم Excel؟
 
-در پاسخ جست‌وجو، `evidence` شامل متن، نام فایل، شمارهٔ صفحه و امتیاز تطبیق است. فهرست خالی به معنی نیافتن تطبیق است، نه اثبات نبود اطلاعات. فعلاً یک سند فقط در حافظهٔ همین فرایند نگهداری می‌شود و با راه‌اندازی مجدد پاک می‌شود؛ این نسخه برای اجرای محلی تک‌کاربره است و پاسخ مدل زبانی ندارد.
+- **ارقام** از فایل Excel کدال خوانده می‌شوند، چون در متن استخراج‌شدهٔ جدول‌های PDF ترتیب ارقام به‌هم می‌ریزد (مثلاً `3,346,5,82493`).
+- **شاخص‌های سرمایه‌گذاری** (رشد درآمد و سود، حاشیه‌های سود، ROA، ROE، نسبت جاری/آنی/نقدی، نسبت بدهی، پوشش هزینهٔ مالی، کیفیت سود، جریان نقد آزاد، دورهٔ وصول) در `analysis_service.py` با کد محاسبه می‌شوند و هر عدد ردیف Excel منبعش را دارد؛ مدل زبانی فقط آن‌ها را نقل و تفسیر می‌کند.
+- **نظر حسابرس و بندهای ابهام** از متن PDF تشخیص داده می‌شوند (نمونه: اظهارنظر مشروط، صفحه ۲).
+- **بازیابی**: BM25 + embedding با ادغام RRF روی قطعه‌های PDF و جدول‌های Excel؛ برای سؤال‌های تصمیم سرمایه‌گذاری، بندهای نظر حسابرس هم افزوده می‌شوند.
+- **کنترل توهم**: اعداد پاسخ با شواهد مقایسه و اعداد تأییدنشده به کاربر هشدار داده می‌شوند؛ اگر شاهدی نباشد مدل فراخوانی نمی‌شود.
+- **پایش**: زمان، توکن‌ها و خطاها (بدون متن سؤال/گزارش) در `data/generated/logs/requests.jsonl`.
+
+### API
+
+| Method | Endpoint | کار |
+|---|---|---|
+| `GET` | `/health` | وضعیت سرور، Ollama و سند |
+| `POST` | `/documents` | بارگذاری `file` (PDF) و/یا `tables` (Excel کدال) |
+| `POST` | `/documents/sample` | بارگذاری گزارش نمونه |
+| `POST` | `/search` | شواهد مرتبط با منبع |
+| `POST` | `/chat` | پاسخ مستند + شواهد + اعداد تأییدنشده + زمان/توکن |
+| `GET` | `/analysis` | شاخص‌های مالی، نقاط قوت/ضعف و نظر حسابرس |
+
+### آزمون و ارزیابی
+
+```powershell
+python -m pytest -v                 # آزمون‌های واحد و API (بدون نیاز به Ollama)
+python -m scripts.evaluate          # ارزیابی سرتاسری با مدل واقعی روی data/eval/questions.json
+python -m scripts.evaluate --model qwen3.5:4b
+```
+
+مجموعهٔ ارزیابی شامل سؤال‌های رایج سرمایه‌گذاران و سکوهای تأمین مالی جمعی (درآمد، سود، رشد، نسبت‌ها، جریان نقد، تسهیلات، سرمایه‌گذاری‌ها، نظر حسابرس، تصمیم سرمایه‌گذاری، توان بازپرداخت) و سؤال‌های بی‌پاسخ است.
 
 ## High-Level Architecture
 
@@ -264,9 +298,10 @@ Possible endpoints for the MVP:
 | `GET` | `/health` | Check whether the backend is running |
 | `POST` | `/documents` | Upload and process one PDF report |
 | `POST` | `/search` | Retrieve passages for a question |
-| `POST` | `/chat` | Planned: generate an answer about the processed report |
+| `POST` | `/chat` | Generate a grounded answer about the processed report |
+| `GET` | `/analysis` | Code-computed financial indicators |
 
-The first three endpoints are implemented. Uploads use `multipart/form-data`, and search requests use JSON. `/chat` is a planned endpoint.
+All endpoints are implemented. Uploads use `multipart/form-data`; other requests use JSON.
 
 ## Security and Reliability
 
@@ -285,16 +320,16 @@ The first three endpoints are implemented. Uploads use `multipart/form-data`, an
 
 The MVP is complete when:
 
-- [ ] A user can open the frontend in a browser.
-- [ ] The frontend can communicate with the FastAPI backend.
-- [ ] The user can upload one text-based PDF audit report.
-- [ ] The backend extracts report text and page information where possible.
-- [ ] The system retrieves relevant passages for a question.
-- [ ] The backend calls a cloud LLM using a server-side API key.
-- [ ] The frontend displays an answer and supporting evidence.
-- [ ] The system can state that evidence is insufficient.
-- [ ] Basic errors and token usage/latency are recorded where available.
-- [ ] No secret keys are committed to the repository.
+- [x] A user can open the frontend in a browser.
+- [x] The frontend can communicate with the FastAPI backend.
+- [x] The user can upload one text-based PDF audit report.
+- [x] The backend extracts report text and page information where possible.
+- [x] The system retrieves relevant passages for a question.
+- [x] The backend calls an LLM on the server side (local Ollama by default; no key in the browser).
+- [x] The frontend displays an answer and supporting evidence.
+- [x] The system can state that evidence is insufficient.
+- [x] Basic errors and token usage/latency are recorded where available.
+- [x] No secret keys are committed to the repository.
 
 ## Learning Principle
 

@@ -75,3 +75,9 @@ def test_retrieve_number_with_different_separators():
     
 
     
+
+
+def test_decimal_is_not_treated_as_grouped_number():
+    chunks = [{"source": "report.pdf", "page_number": 1, "text": "مقدار 1234"}]
+
+    assert retrieve_chunk("1.234", chunks) == []

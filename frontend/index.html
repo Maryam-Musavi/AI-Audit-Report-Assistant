@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>دستیار تحلیل گزارش حسابرسی</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header>
+    <h1>دستیار تحلیل گزارش حسابرسی و صورت‌های مالی</h1>
+    <p class="sub">پاسخ مستند به سؤال‌های سرمایه‌گذاران (تأمین مالی جمعی) بر اساس گزارش بارگذاری‌شده</p>
+    <div id="status" class="status">در حال بررسی وضعیت…</div>
+  </header>
+
+  <main>
+    <section class="card" id="upload-card">
+      <h2>۱. بارگذاری گزارش</h2>
+      <form id="upload-form">
+        <label>PDF گزارش حسابرسی (متنی، حداکثر ۱۰ مگابایت)
+          <input type="file" id="pdf" accept="application/pdf,.pdf">
+        </label>
+        <label>فایل Excel صورت‌های مالی کدال (اختیاری ولی برای ارقام دقیق توصیه می‌شود)
+          <input type="file" id="excel" accept=".xlsx,.xls">
+        </label>
+        <div class="row">
+          <button type="submit" id="upload-btn">بارگذاری و پردازش</button>
+          <button type="button" id="sample-btn" class="secondary">بارگذاری گزارش نمونه (پالایش نفت بندرعباس)</button>
+        </div>
+      </form>
+      <div id="doc-info" class="muted"></div>
+    </section>
+
+    <section class="card hidden" id="analysis-card">
+      <h2>۲. خلاصهٔ شاخص‌های مالی (محاسبه با کد)</h2>
+      <div id="audit" class="audit"></div>
+      <div class="cols">
+        <div><h3 class="good">نقاط قوت</h3><ul id="strengths"></ul></div>
+        <div><h3 class="bad">نقاط ضعف و ریسک‌ها</h3><ul id="weaknesses"></ul></div>
+      </div>
+      <details>
+        <summary>جدول کامل شاخص‌ها و منبع هر عدد</summary>
+        <table id="indicators"><thead><tr><th>شاخص</th><th>مقدار</th><th>ارزیابی</th><th>فرمول</th><th>منبع</th></tr></thead><tbody></tbody></table>
+        <table id="items"><thead><tr><th>قلم</th><th>دورهٔ جاری</th><th>دورهٔ قبل</th><th>منبع</th></tr></thead><tbody></tbody></table>
+      </details>
+      <p class="disclaimer" id="analysis-disclaimer"></p>
+    </section>
+
+    <section class="card" id="chat-card">
+      <h2>۳. پرسش از گزارش</h2>
+      <div class="examples" id="examples">
+        <button type="button">آیا سرمایه‌گذاری در این شرکت منطقی است؟ نقاط قوت و ریسک‌ها را بگو.</button>
+        <button type="button">درآمد عملیاتی و سود خالص امسال چقدر بوده و نسبت به سال قبل چه تغییری کرده؟</button>
+        <button type="button">نسبت بدهی و نسبت جاری شرکت چقدر است؟</button>
+        <button type="button">نوع اظهارنظر حسابرس چیست و دلیل آن چه بوده؟</button>
+        <button type="button">شرکت در کدام شرکت‌ها سرمایه‌گذاری کرده و درصد مالکیت آن چقدر است؟</button>
+        <button type="button">جریان نقد عملیاتی شرکت چقدر است و سود سهام چقدر پرداخت شده؟</button>
+      </div>
+      <form id="chat-form">
+        <textarea id="question" rows="3" maxlength="1000" placeholder="سؤال خود را بنویسید…"></textarea>
+        <div class="row">
+          <button type="submit" id="ask-btn">پرسیدن</button>
+          <label class="inline">تعداد شواهد <input type="number" id="top-k" min="1" max="20" value="5"></label>
+        </div>
+      </form>
+      <div id="answer-box" class="hidden">
+        <h3>پاسخ مدل</h3>
+        <div id="answer" class="answer"></div>
+        <div id="answer-warn" class="warn hidden"></div>
+        <p id="answer-disclaimer" class="disclaimer hidden"></p>
+        <p id="usage" class="muted"></p>
+        <h3>شواهد (متن منبع)</h3>
+        <ol id="evidence"></ol>
+      </div>
+      <div id="error" class="error hidden"></div>
+    </section>
+  </main>
+
+  <footer>نمونهٔ آموزشی؛ جایگزین قضاوت حرفه‌ای حسابرس یا مشاور سرمایه‌گذاری نیست.</footer>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
